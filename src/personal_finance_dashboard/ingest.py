@@ -13,6 +13,11 @@ import pandas as pd
 REQUIRED = ("date", "description", "amount", "account")
 
 
+def _as_stripped_text(series: pd.Series) -> pd.Series:
+    """Normalize text cells; missing values become empty strings, not the text 'nan'."""
+    return series.fillna("").astype(str).str.strip()
+
+
 def load_transactions_csv(path: str | Path) -> pd.DataFrame:
     """Read a transactions CSV and normalize column names and types."""
     frame = pd.read_csv(path)
@@ -22,7 +27,7 @@ def load_transactions_csv(path: str | Path) -> pd.DataFrame:
         raise ValueError(f"CSV {path} is missing required columns: {missing}")
     frame = frame.loc[:, list(REQUIRED)].copy()
     frame["date"] = pd.to_datetime(frame["date"], errors="raise")
-    frame["description"] = frame["description"].astype(str).str.strip()
+    frame["description"] = _as_stripped_text(frame["description"])
     frame["amount"] = pd.to_numeric(frame["amount"], errors="raise")
-    frame["account"] = frame["account"].astype(str).str.strip()
+    frame["account"] = _as_stripped_text(frame["account"])
     return frame.sort_values("date").reset_index(drop=True)
