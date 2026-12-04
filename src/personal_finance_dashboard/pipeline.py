@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -34,8 +35,9 @@ def run_pipeline(
     """Ingest, categorize, persist, and summarize a transactions file."""
     raw = load_transactions_csv(transactions_path)
     categorized = add_categories(raw)
-    with connect(db_path) as conn:
-        replace_transactions(conn, categorized)
+    with closing(connect(db_path)) as conn:
+        with conn:
+            replace_transactions(conn, categorized)
     trends = monthly_trends(categorized)
     recurring = find_recurring(categorized)
     budgets = load_budget_csv(budget_path)

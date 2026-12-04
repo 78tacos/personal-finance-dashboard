@@ -29,8 +29,9 @@ def budget_vs_actual(transactions: pd.DataFrame, budgets: pd.DataFrame) -> pd.Da
         .rename(columns={"amount": "actual"})
     )
     actual["actual"] = actual["actual"].abs()
-    merged = budgets.merge(actual, on=["category", "year_month"], how="left")
-    merged["actual"] = merged["actual"].fillna(0.0)
-    merged["variance"] = merged["amount"] - merged["actual"]
+    merged = budgets.merge(actual, on=["category", "year_month"], how="outer")
     merged = merged.rename(columns={"amount": "budgeted"})
+    merged["budgeted"] = merged["budgeted"].fillna(0.0).astype(float)
+    merged["actual"] = merged["actual"].fillna(0.0).astype(float)
+    merged["variance"] = merged["budgeted"] - merged["actual"]
     return merged.sort_values(["year_month", "category"]).reset_index(drop=True)
