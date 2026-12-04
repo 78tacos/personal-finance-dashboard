@@ -6,18 +6,59 @@ import re
 
 import pandas as pd
 
-# Keyword fragments are matched case-insensitively against the description.
+# Keywords are matched case-insensitively on word boundaries against the description.
 CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
-    ("Income", ("payroll", "direct deposit", "paycheck", "salary")),
-    ("Rent", ("rent", "landlord", "apartment")),
-    ("Groceries", ("grocery", "grocer", "market", "supermarket")),
-    ("Dining", ("cafe", "coffee", "diner", "restaurant", "pizza", "taco")),
-    ("Utilities", ("electric", "utility", "water", "gas bill", "internet")),
+    ("Income", ("payroll", "direct deposit", "paycheck", "paychecks", "salary")),
+    ("Rent", ("rent", "landlord", "apartment", "apartments")),
+    (
+        "Groceries",
+        (
+            "grocery",
+            "groceries",
+            "grocer",
+            "grocers",
+            "market",
+            "markets",
+            "supermarket",
+            "supermarkets",
+        ),
+    ),
+    (
+        "Dining",
+        (
+            "cafe",
+            "cafes",
+            "coffee",
+            "diner",
+            "diners",
+            "restaurant",
+            "restaurants",
+            "pizza",
+            "taco",
+            "tacos",
+        ),
+    ),
+    ("Utilities", ("electric", "utility", "utilities", "water", "gas bill", "internet")),
     ("Transport", ("transit", "metro", "fuel", "gas station", "rideshare", "parking")),
-    ("Subscriptions", ("streamflix", "cloudmail", "membership", "subscription")),
-    ("Entertainment", ("cinema", "theater", "tickets", "bookstore")),
-    ("Shopping", ("outlet", "hardware", "store")),
-    ("Health", ("pharmacy", "clinic", "dental")),
+    (
+        "Subscriptions",
+        ("streamflix", "cloudmail", "membership", "memberships", "subscription", "subscriptions"),
+    ),
+    (
+        "Entertainment",
+        (
+            "cinema",
+            "cinemas",
+            "theater",
+            "theaters",
+            "ticket",
+            "tickets",
+            "bookstore",
+            "bookstores",
+        ),
+    ),
+    ("Shopping", ("outlet", "outlets", "hardware", "store", "stores")),
+    ("Health", ("pharmacy", "pharmacies", "clinic", "clinics", "dental")),
 ]
 
 
@@ -26,7 +67,7 @@ def categorize_description(description: str) -> str:
     text = description.lower()
     for category, keywords in CATEGORY_RULES:
         for keyword in keywords:
-            if re.search(rf"\b{re.escape(keyword)}\b", text) or keyword in text:
+            if re.search(rf"\b{re.escape(keyword)}\b", text):
                 return category
     return "Other"
 
