@@ -22,13 +22,19 @@ def main() -> None:
 
     result = run_pipeline()
     col1, col2, col3 = st.columns(3)
-    latest = result.trends.iloc[-1]
-    col1.metric("Latest month income", f"${latest['income']:,.2f}")
-    col2.metric("Latest month expenses", f"${latest['expenses']:,.2f}")
-    col3.metric("Latest month net", f"${latest['net']:,.2f}")
+    if result.trends.empty:
+        col1.metric("Latest month income", "$0.00")
+        col2.metric("Latest month expenses", "$0.00")
+        col3.metric("Latest month net", "$0.00")
+    else:
+        latest = result.trends.iloc[-1]
+        col1.metric("Latest month income", f"${latest['income']:,.2f}")
+        col2.metric("Latest month expenses", f"${latest['expenses']:,.2f}")
+        col3.metric("Latest month net", f"${latest['net']:,.2f}")
 
     st.subheader("Monthly trends")
-    st.bar_chart(result.trends.set_index("year_month")[["income", "expenses"]])
+    if not result.trends.empty:
+        st.bar_chart(result.trends.set_index("year_month")[["income", "expenses"]])
 
     st.subheader("Recurring charges")
     st.dataframe(result.recurring, use_container_width=True)

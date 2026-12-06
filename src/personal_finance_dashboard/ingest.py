@@ -22,7 +22,11 @@ def load_transactions_csv(path: str | Path) -> pd.DataFrame:
         raise ValueError(f"CSV {path} is missing required columns: {missing}")
     frame = frame.loc[:, list(REQUIRED)].copy()
     frame["date"] = pd.to_datetime(frame["date"], errors="raise")
-    frame["description"] = frame["description"].astype(str).str.strip()
     frame["amount"] = pd.to_numeric(frame["amount"], errors="raise")
-    frame["account"] = frame["account"].astype(str).str.strip()
+    for col in ("description", "account"):
+        if frame[col].isna().any():
+            raise ValueError(f"CSV {path} has missing values in required column '{col}'")
+        frame[col] = frame[col].astype(str).str.strip()
+        if (frame[col] == "").any():
+            raise ValueError(f"CSV {path} has blank values in required column '{col}'")
     return frame.sort_values("date").reset_index(drop=True)
