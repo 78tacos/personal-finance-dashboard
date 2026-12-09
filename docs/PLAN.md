@@ -1,47 +1,49 @@
 # Plan: Personal Finance Dashboard
 
-**Status: scaffold / WIP.** The pipeline and Streamlit app run on bundled synthetic sample data only.
+**Status: v1 complete.** All planned core features are implemented and tested on bundled synthetic sample data; Plaid Sandbox is wired as an optional credential-gated path.
 
 This page collects the plan for this project in one place. It combines the original project idea (November 26, 2026) with the feature checklist in the [README](../README.md).
 
 ## Goal
 
-A personal finance analytics dashboard that shows both data analytics and fintech skills in one project: import transactions, categorize spending, and chart trends, recurring charges, and budget versus actual. It is easy to explain in an interview and covers data cleaning, SQL-style storage, and visuals, without needing real bank access.
+A personal finance analytics dashboard that shows both data analytics and fintech skills in one project: import transactions, categorize spending, and chart trends, recurring charges, net worth, and budget versus actual. It is easy to explain in an interview and covers data cleaning, SQLite storage, interactive visuals, and monthly reporting, without needing real bank access.
 
 ## Features
 
 Status matches the README checklist.
 
-### In the scaffold
+### Completed
 
 - [x] CSV transaction import with a documented column schema
-- [x] Rule-based auto-categorization
-- [x] SQLite persistence stub
-- [x] Monthly income / expense / net trends
+- [x] Rule-based auto-categorization (word-boundary keyword matching)
+- [x] Learnable / editable category rules (priority-ordered keyword & regex rules persisted in SQLite, plus "learn from transaction" in UI)
+- [x] SQLite persistence (`transactions` with deduplicating upsert, `budgets`, `accounts`, `category_rules`)
+- [x] Monthly income / expense / net trends & savings rate
+- [x] Multi-account net-worth view (assets vs. liabilities and per-account ending balances)
 - [x] Recurring-charge detection
-- [x] Budget vs actual by category
-- [x] Streamlit app over sample data
+- [x] Budget vs actual by category with variance highlighting
+- [x] Interactive Streamlit + Plotly dashboard with sidebar filters and CSV uploads
+- [x] Export of monthly reports (Markdown, HTML, and CSV via Streamlit and CLI)
+- [x] Plaid Sandbox REST adapter (`src/personal_finance_dashboard/plaid_client.py`, optional via `.env`)
+- [x] GitHub Actions CI (`ruff` + `pytest`)
 
-### Still to build
+### Future ideas
 
-- [ ] Learnable / editable category rules
-- [ ] Plaid Sandbox import (optional later path; `src/personal_finance_dashboard/plaid_client.py` is a placeholder)
-- [ ] Multi-account net-worth view
-- [ ] Export of monthly reports
+- [ ] Optional Postgres backend alongside SQLite
+- [ ] Optional Azure Container Apps / App Service deployment (ties in with AZ-104 studying)
 
 ## Tech stack
 
-- Python, pandas
-- SQLite for storage (Postgres was also suggested as an option)
-- Streamlit for the front end (Power BI was also suggested as an option)
-- Optional later: host on Azure, which ties in with AZ-104 studying
+- Python, pandas, SQLite
+- Streamlit + Plotly for the interactive front end
+- pytest + ruff + GitHub Actions CI
 
 ## Data rules
 
 - The public repository uses only sample or synthetic data. Never commit real transactions.
-- Bundled sample: `data/sample/transactions.csv` and `data/sample/budget.csv` (made-up merchants).
+- Bundled sample: `data/sample/transactions.csv`, `data/sample/budget.csv`, and `data/sample/accounts.csv` (made-up merchants and accounts).
 - Your own CSVs stay local, under gitignored `data/raw/`. Columns: `date,description,amount,account`; income is positive, expenses are negative.
-- Plaid Sandbox returns fictional institution data and is the suggested next step for a live demo. Credentials go in a local `.env` (see `.env.example`), never in git.
+- Plaid Sandbox returns fictional institution data. Credentials go in a local `.env` (see `.env.example`), never in git.
 
 ## How to run
 

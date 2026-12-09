@@ -71,21 +71,65 @@ def test_load_transactions_csv_allows_empty_csv(tmp_path: Path) -> None:
 
 def test_app_handles_empty_trends(monkeypatch: pytest.MonkeyPatch) -> None:
     metrics: list[tuple[str, str]] = []
-    bar_charts: list[object] = []
+    plotly_charts: list[object] = []
 
-    class DummyCol:
-        def metric(self, label: str, value: str) -> None:
+    class DummyContext:
+        def __enter__(self) -> DummyContext:
+            return self
+
+        def __exit__(self, *_args: object) -> bool:
+            return False
+
+        def metric(self, label: str, value: str, **_kwargs: object) -> None:
             metrics.append((label, value))
+
+        def selectbox(self, _label: str, options=(), **_kwargs: object):
+            return options[0] if options else None
+
+        def text_input(self, *_args: object, **_kwargs: object) -> str:
+            return ""
+
+        def number_input(self, *_args: object, value: int = 10, **_kwargs: object) -> int:
+            return value
+
+        def checkbox(self, *_args: object, value: bool = False, **_kwargs: object) -> bool:
+            return value
+
+        def button(self, *_args: object, **_kwargs: object) -> bool:
+            return False
+
+    def _columns(spec: int | list[int]) -> list[DummyContext]:
+        count = spec if isinstance(spec, int) else len(spec)
+        return [DummyContext() for _ in range(count)]
 
     fake_st = types.SimpleNamespace(
         set_page_config=lambda **_kwargs: None,
         title=lambda *_args, **_kwargs: None,
         caption=lambda *_args, **_kwargs: None,
-        info=lambda *_args, **_kwargs: None,
-        columns=lambda n: [DummyCol() for _ in range(n)],
+        header=lambda *_args, **_kwargs: None,
         subheader=lambda *_args, **_kwargs: None,
-        bar_chart=lambda data: bar_charts.append(data),
+        info=lambda *_args, **_kwargs: None,
+        success=lambda *_args, **_kwargs: None,
+        error=lambda *_args, **_kwargs: None,
+        divider=lambda *_args, **_kwargs: None,
+        sidebar=DummyContext(),
+        radio=lambda _label, options, index=0, **_kwargs: options[index],
+        file_uploader=lambda *_args, **_kwargs: None,
+        date_input=lambda *_args, **_kwargs: (),
+        multiselect=lambda _label, options=(), default=(), **_kwargs: list(default),
+        selectbox=lambda _label, options=(), index=0, **_kwargs: (
+            options[index] if options else None
+        ),
+        text_input=lambda *_args, **_kwargs: "",
+        button=lambda *_args, **_kwargs: False,
+        download_button=lambda *_args, **_kwargs: False,
+        form=lambda *_args, **_kwargs: DummyContext(),
+        form_submit_button=lambda *_args, **_kwargs: False,
+        columns=_columns,
+        tabs=lambda labels: [DummyContext() for _ in labels],
+        plotly_chart=lambda fig, **_kwargs: plotly_charts.append(fig),
         dataframe=lambda *_args, **_kwargs: None,
+        rerun=lambda: None,
     )
     monkeypatch.setitem(sys.modules, "streamlit", fake_st)
     sys.modules.pop("personal_finance_dashboard.app", None)
@@ -97,12 +141,15 @@ def test_app_handles_empty_trends(monkeypatch: pytest.MonkeyPatch) -> None:
         recurring=pd.DataFrame(columns=COLUMNS),
         budget=pd.DataFrame(columns=["category", "budgeted", "actual", "variance"]),
     )
-    monkeypatch.setattr(app, "run_pipeline", lambda: empty_result)
+    monkeypatch.setattr(app, "run_pipeline", lambda **_kwargs: empty_result)
+    monkeypatch.setattr(app, "_load_db_rules", lambda *_args, **_kwargs: [])
 
     app.main()
     assert metrics == [
-        ("Latest month income", "$0.00"),
-        ("Latest month expenses", "$0.00"),
-        ("Latest month net", "$0.00"),
+        ("Latest Month Income", "$0.00"),
+        ("Latest Month Expenses", "$0.00"),
+        ("Latest Month Net", "$0.00"),
+        ("Savings Rate", "0.0%"),
+        ("Net Worth", "$0.00"),
     ]
-    assert bar_charts == []
+    assert len(plotly_charts) >= 3

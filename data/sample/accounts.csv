@@ -1,0 +1,5 @@
+account,account_type,starting_balance
+checking,asset,4500.00
+savings,asset,12000.00
+investment,asset,18500.00
+credit_card,liability,-650.00

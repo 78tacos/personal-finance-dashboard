@@ -1,14 +1,19 @@
-"""Rule-based auto-categorization for transaction descriptions."""
+"""Rule-based and learnable auto-categorization for transaction descriptions."""
 
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
+from dataclasses import dataclass
 
 import pandas as pd
 
 # Keywords are matched case-insensitively on word boundaries against the description.
 CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
-    ("Income", ("payroll", "direct deposit", "paycheck", "paychecks", "salary")),
+    (
+        "Income",
+        ("payroll", "direct deposit", "paycheck", "paychecks", "salary", "interest", "dividend"),
+    ),
     ("Rent", ("rent", "landlord", "apartment", "apartments")),
     (
         "Groceries",
@@ -61,19 +66,111 @@ CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
     ("Health", ("pharmacy", "pharmacies", "clinic", "clinics", "dental")),
 ]
 
+DEFAULT_PRIORITY = 100
+USER_RULE_PRIORITY = 10
 
-def categorize_description(description: str) -> str:
-    """Return a category for a single description, or Other if no rule matches."""
-    text = description.lower()
+
+@dataclass(frozen=True)
+class CategoryRule:
+    """A single categorization rule evaluated in ascending priority order."""
+
+    pattern: str
+    category: str
+    is_regex: bool = False
+    priority: int = DEFAULT_PRIORITY
+    rule_id: int | None = None
+
+    def matches(self, text: str) -> bool:
+        """Return True if this rule matches the given transaction description."""
+        if not self.pattern.strip():
+            return False
+        if self.is_regex:
+            return re.search(self.pattern, text, flags=re.IGNORECASE) is not None
+        escaped = re.escape(self.pattern.strip())
+        return re.search(rf"\b{escaped}\b", text, flags=re.IGNORECASE) is not None
+
+
+def validate_rule(rule: CategoryRule) -> None:
+    """Validate pattern, category, and regex syntax for a CategoryRule."""
+    if not rule.pattern or not rule.pattern.strip():
+        raise ValueError("Category rule pattern must not be blank.")
+    if not rule.category or not rule.category.strip():
+        raise ValueError("Category rule category must not be blank.")
+    if rule.is_regex:
+        try:
+            re.compile(rule.pattern, flags=re.IGNORECASE)
+        except re.error as exc:
+            raise ValueError(f"Invalid regex pattern {rule.pattern!r}: {exc}") from exc
+
+
+def default_rules() -> list[CategoryRule]:
+    """Expand built-in CATEGORY_RULES into a list of CategoryRule entries."""
+    rules: list[CategoryRule] = []
     for category, keywords in CATEGORY_RULES:
         for keyword in keywords:
-            if re.search(rf"\b{re.escape(keyword)}\b", text):
-                return category
+            rules.append(
+                CategoryRule(
+                    pattern=keyword,
+                    category=category,
+                    is_regex=False,
+                    priority=DEFAULT_PRIORITY,
+                )
+            )
+    return rules
+
+
+def available_categories(rules: Sequence[CategoryRule] | None = None) -> list[str]:
+    """Return sorted unique category names from rules plus Other."""
+    source = default_rules() if rules is None else list(rules)
+    cats = {rule.category for rule in source}
+    cats.add("Other")
+    return sorted(cats)
+
+
+def learn_rule_from_description(
+    description: str,
+    category: str,
+    *,
+    priority: int = USER_RULE_PRIORITY,
+) -> CategoryRule:
+    """Create a high-priority keyword rule learned from a merchant description.
+
+    Strips trailing numeric store/reference tokens (e.g., ``#1234`` or ``042``)
+    so the learned rule generalizes across future charges from the same merchant.
+    """
+    cleaned = re.sub(r"[#*]?\b\d+\b", "", description).strip()
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    pattern = cleaned if cleaned else description.strip()
+    rule = CategoryRule(
+        pattern=pattern.lower(),
+        category=category.strip(),
+        is_regex=False,
+        priority=priority,
+    )
+    validate_rule(rule)
+    return rule
+
+
+def categorize_description(
+    description: str,
+    rules: Sequence[CategoryRule] | None = None,
+) -> str:
+    """Return a category for a single description, or Other if no rule matches."""
+    active_rules = default_rules() if rules is None else sorted(rules, key=lambda r: r.priority)
+    for rule in active_rules:
+        if rule.matches(description):
+            return rule.category
     return "Other"
 
 
-def add_categories(frame: pd.DataFrame) -> pd.DataFrame:
+def add_categories(
+    frame: pd.DataFrame,
+    rules: Sequence[CategoryRule] | None = None,
+) -> pd.DataFrame:
     """Return a copy of the frame with a category column filled in."""
     out = frame.copy()
-    out["category"] = out["description"].map(categorize_description)
+    ordered_rules = default_rules() if rules is None else sorted(rules, key=lambda r: r.priority)
+    out["category"] = out["description"].map(
+        lambda desc: categorize_description(str(desc), ordered_rules)
+    )
     return out
