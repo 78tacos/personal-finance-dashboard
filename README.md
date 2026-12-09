@@ -2,6 +2,8 @@
 
 **Status: scaffold / WIP**
 
+Project plan: [docs/PLAN.md](docs/PLAN.md)
+
 A starter project for a personal finance analytics dashboard: import transaction CSVs, auto-categorize spending, chart monthly trends, surface recurring charges, and compare budget vs actual. Built to show the overlap between data analytics and fintech without requiring real bank access.
 
 This repository is a scaffold, not a finished product. The pipeline and Streamlit app run on bundled **synthetic** sample data only.
